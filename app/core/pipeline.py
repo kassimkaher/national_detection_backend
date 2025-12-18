@@ -43,7 +43,6 @@ class DocumentProcessingPipeline:
     def process(
         self,
         image: np.ndarray,
-        language: Optional[str] = None,
         detect_only: bool = False,
         return_visualization: bool = False,
         face: Optional[str] = None,
@@ -54,7 +53,6 @@ class DocumentProcessingPipeline:
         
         Args:
             image: Input image as numpy array (BGR format).
-            language: Language hint for OCR ('en', 'ar', or None for both).
             detect_only: If True, skip OCR and only perform detection.
             return_visualization: If True, return annotated image.
             face: National ID face to detect ('front', 'back', or None).
@@ -119,8 +117,23 @@ class DocumentProcessingPipeline:
                     crop_path = settings.crops_dir / crop_filename
                     cv2.imwrite(str(crop_path), document_crop)
                     
-                    # Perform OCR on this crop
-                    ocr_result = self.ocr_engine.recognize(document_crop, language=language)
+                    # Determine OCR language automatically based on class name and card type
+                    class_name = detection.get('class_name', '').lower()
+                    
+                    # Use English for specific numeric/date classes, Arabic for everything else
+                    if card_type == 'refugee' and class_name in settings.refugee_english_classes_list:
+                        ocr_language = 'en'
+                        logger.info(f"Auto-selected English OCR for refugee class '{class_name}'")
+                    elif card_type == 'national' and class_name in settings.national_english_classes_list:
+                        ocr_language = 'en'
+                        logger.info(f"Auto-selected English OCR for national class '{class_name}'")
+                    else:
+                        # Default to Arabic for text fields (names, addresses, etc.)
+                        ocr_language = 'ar'
+                        logger.info(f"Auto-selected Arabic OCR for class '{class_name}'")
+                    
+                    # Perform OCR on this crop with auto-selected language
+                    ocr_result = self.ocr_engine.recognize(document_crop, language=ocr_language)
                     
                     # Store combined data with file path
                     result["document_objects_data"].append({
@@ -157,10 +170,10 @@ class DocumentProcessingPipeline:
     def process_from_file(
         self,
         image_path: Path,
-        language: Optional[str] = None,
         detect_only: bool = False,
         return_visualization: bool = False,
-        face: Optional[str] = None
+        face: Optional[str] = None,
+        card_type: Optional[str] = None
     ) -> Dict:
         """
         Process an image file through the pipeline.
@@ -181,10 +194,10 @@ class DocumentProcessingPipeline:
             
             return self.process(
                 image,
-                language=language,
                 detect_only=detect_only,
                 return_visualization=return_visualization,
-                face=face
+                face=face,
+                card_type=card_type
             )
         
         except Exception as e:

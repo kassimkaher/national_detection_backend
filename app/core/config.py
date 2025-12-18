@@ -83,10 +83,30 @@ class Settings(BaseSettings):
     ocr_languages: str = Field(default="en,ar", description="OCR languages (comma-separated)")
     ocr_gpu: bool = Field(default=True, description="Use GPU for OCR")
     
+    # Class-specific language mapping
+    refugee_english_classes: str = Field(
+        default="number,document_number,expire_date,family_number",
+        description="Refugee card classes that use English OCR (comma-separated)"
+    )
+    national_english_classes: str = Field(
+        default="number",
+        description="National card classes that use English OCR (comma-separated)"
+    )
+    
     @property
     def ocr_languages_list(self) -> List[str]:
         """Parse OCR languages from comma-separated string."""
         return [lang.strip().lower() for lang in self.ocr_languages.split(",")]
+    
+    @property
+    def refugee_english_classes_list(self) -> List[str]:
+        """Parse refugee English classes from comma-separated string."""
+        return [cls.strip().lower() for cls in self.refugee_english_classes.split(",")]
+    
+    @property
+    def national_english_classes_list(self) -> List[str]:
+        """Parse national English classes from comma-separated string."""
+        return [cls.strip().lower() for cls in self.national_english_classes.split(",")]
     
     # Celery & Redis
     celery_broker_url: str = Field(

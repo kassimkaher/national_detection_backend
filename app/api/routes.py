@@ -141,10 +141,51 @@ async def health_check():
         )
 
 
+@router.delete("/crops")
+async def clear_crops_folder():
+    """
+    Clear all files in the crops folder.
+    Use this to clean up old cropped images.
+    
+    Returns:
+        Message with number of files deleted.
+    """
+    try:
+        crops_dir = settings.crops_dir
+        
+        if not crops_dir.exists():
+            return {
+                "status": "success",
+                "message": "Crops folder does not exist",
+                "files_deleted": 0
+            }
+        
+        # Count and delete all files in crops directory
+        files_deleted = 0
+        for file_path in crops_dir.glob("*"):
+            if file_path.is_file():
+                file_path.unlink()
+                files_deleted += 1
+        
+        logger.info(f"Cleared {files_deleted} file(s) from crops folder")
+        
+        return {
+            "status": "success",
+            "message": f"Successfully deleted {files_deleted} file(s)",
+            "files_deleted": files_deleted
+        }
+    
+    except Exception as e:
+        logger.error(f"Failed to clear crops folder: {e}")
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Failed to clear crops folder: {str(e)}"
+        )
+
+
 @router.post("/process-sync", response_model=ProcessResponse)
 async def process_document_sync(
     image: UploadFile = File(..., description="Document image file"),
-    language: str = Form(default="both", description="OCR language: 'en', 'ar', or 'both'"),
     detect_only: bool = Form(default=False, description="Only detect, skip OCR"),
     face: str = Form(default="general", description="ID face: 'front', 'back', or 'general'"),
     card_type: str = Form(default="general", description="Card type: 'refugee', 'national', or 'general'")
@@ -178,14 +219,6 @@ async def process_document_sync(
                 detail="Invalid or corrupted image file"
             )
         
-        # Validate language parameter
-        lang_param = None if language == "both" else language
-        if lang_param and lang_param not in ["en", "ar"]:
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail="Language must be 'en', 'ar', or 'both'"
-            )
-        
         # Validate face parameter
         face_param = None if face == "general" else face
         if face_param and face_param not in ["front", "back"]:
@@ -206,7 +239,6 @@ async def process_document_sync(
         pipeline = get_processing_pipeline()
         result = pipeline.process(
             img,
-            language=lang_param,
             detect_only=detect_only,
             face=face_param,
             card_type=card_type_param

@@ -235,9 +235,17 @@ class DocumentDetector:
                     }
                     detections.append(detection)
                     
-                    # Extract crop if requested
+                    # Extract crop if requested with 1 pixel padding on all sides
                     if return_crops:
-                        crop = image[y:y+h, x:x+w]
+                        img_height, img_width = image.shape[:2]
+                        
+                        # Add 1 pixel padding, ensuring we don't go out of bounds
+                        crop_x1 = max(0, x - 1)
+                        crop_y1 = max(0, y - 1)
+                        crop_x2 = min(img_width, x + w + 1)
+                        crop_y2 = min(img_height, y + h + 1)
+                        
+                        crop = image[crop_y1:crop_y2, crop_x1:crop_x2]
                         crops.append(crop)
             
             # Return all detections sorted by confidence
